@@ -2,7 +2,7 @@
 name = "anime-finder"
 version = "0.1.0"
 requires-python = "==3.12.*"
-dependencies = ["flask", "numpy", "pillow", "onnxruntime"]
+dependencies = ["flask", "numpy", "pillow", "onnxruntime", "onnx"]
 
 [tool.vercel.scripts]
 build = "python build.py"
