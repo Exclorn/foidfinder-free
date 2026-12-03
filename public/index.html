@@ -1,0 +1,68 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Anime Finder</title>
+<style>
+  body { font: 16px/1.5 system-ui, sans-serif; max-width: 36rem; margin: 0 auto; padding: 16px; background: #fff; color: #111; }
+  @media (prefers-color-scheme: dark) { body { background: #111; color: #eee; } }
+  img { max-width: 100%; max-height: 20rem; display: block; margin: 12px 0; }
+  h2 { font-size: 1rem; margin: 16px 0 4px; }
+</style>
+</head>
+<body>
+<h1>Anime Finder</h1>
+<input type="file" id="file" accept="image/*">
+<img id="preview" alt="" hidden>
+<p id="status">Pick an image. The first one after a break takes longer.</p>
+<div id="out"></div>
+<script>
+const $ = id => document.getElementById(id);
+const names = { character: "Character", copyright: "Series", artist: "Artist", general: "Tags" };
+
+// Shrink in the browser so uploads stay under Vercel's size limit.
+async function shrink(file) {
+  const bmp = await createImageBitmap(file);
+  const k = Math.min(1, 1024 / Math.max(bmp.width, bmp.height));
+  const c = document.createElement("canvas");
+  c.width = Math.max(1, Math.round(bmp.width * k));
+  c.height = Math.max(1, Math.round(bmp.height * k));
+  const x = c.getContext("2d");
+  x.fillStyle = "#fff";
+  x.fillRect(0, 0, c.width, c.height);
+  x.drawImage(bmp, 0, 0, c.width, c.height);
+  return new Promise(r => c.toBlob(r, "image/jpeg", 0.95));
+}
+
+$("file").onchange = async () => {
+  const file = $("file").files[0];
+  if (!file) return;
+  $("out").textContent = "";
+  $("preview").src = URL.createObjectURL(file);
+  $("preview").hidden = false;
+  $("status").textContent = "Working...";
+  $("file").disabled = true;
+  try {
+    const form = new FormData();
+    form.append("image", await shrink(file), "image.jpg");
+    const res = await fetch("/api/identify", { method: "POST", body: form });
+    const data = await res.json().catch(() => null);
+    if (!res.ok || !data) throw new Error((data && data.error) || "Server error " + res.status + ". Check the Vercel logs.");
+    for (const [key, title] of Object.entries(names)) {
+      const h = document.createElement("h2");
+      h.textContent = title;
+      const p = document.createElement("div");
+      p.textContent = data[key].map(t => `${t.tag} (${Math.round(t.score * 100)}%)`).join(", ") || "not sure";
+      $("out").append(h, p);
+    }
+    $("status").textContent = "Done.";
+  } catch (e) {
+    $("status").textContent = e.message;
+  }
+  $("file").disabled = false;
+  $("file").value = "";
+};
+</script>
+</body>
+</html>

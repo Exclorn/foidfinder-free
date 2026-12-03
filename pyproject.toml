@@ -1,0 +1,8 @@
+[project]
+name = "anime-finder"
+version = "0.1.0"
+requires-python = "==3.12.*"
+dependencies = ["flask", "numpy", "pillow", "onnxruntime"]
+
+[tool.vercel.scripts]
+build = "python build.py"
