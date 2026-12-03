@@ -31,6 +31,8 @@ def load():
             opts.enable_cpu_mem_arena = False
             opts.enable_mem_pattern = False
             opts.intra_op_num_threads = 1
+            # Prepacking keeps extra copies of the weights in memory.
+            opts.add_session_config_entry("session.disable_prepacking", "1")
             sess = ort.InferenceSession("model/haruka-tagger.onnx", opts, providers=["CPUExecutionProvider"])
             _model = (sess, meta)
     return _model
@@ -61,8 +63,22 @@ def identify():
     except Exception:
         return jsonify(error="That file isn't a readable image."), 400
 
-    sess, meta = load()
-    logits = sess.run(["logits"], {"images": preprocess(img, meta["img_size"])})[0][0]
+    stage = "loading the model"
+    try:
+        print(stage, flush=True)
+        sess, meta = load()
+        stage = "running the model"
+        print(stage, flush=True)
+        logits = sess.run(["logits"], {"images": preprocess(img, meta["img_size"])})[0][0]
+        stage = "reading the results"
+        print(stage, flush=True)
+        return jsonify(tags(logits, meta))
+    except Exception as e:
+        app.logger.exception("Failed while %s", stage)
+        return jsonify(error=f"Failed while {stage}: {type(e).__name__}: {str(e)[:300]}"), 500
+
+
+def tags(logits, meta):
     probs = 1 / (1 + np.exp(-np.clip(logits, -50, 50)))
 
     found = {c: [] for c in SHOW}
@@ -75,4 +91,4 @@ def identify():
             cut, limit = SHOW[cat]
             if probs[i] >= cut and len(found[cat]) < limit:
                 found[cat].append({"tag": tag, "score": round(float(probs[i]), 3)})
-    return jsonify(found)
+    return found
