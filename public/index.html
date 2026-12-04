@@ -3,68 +3,35 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light dark">
 <title>Anime Finder</title>
-<style>
-  body { font: 16px/1.5 system-ui, sans-serif; max-width: 36rem; margin: 0 auto; padding: 16px; background: #fff; color: #111; }
-  @media (prefers-color-scheme: dark) { body { background: #111; color: #eee; } }
-  img { max-width: 100%; max-height: 20rem; display: block; margin: 12px 0; }
-  h2 { font-size: 1rem; margin: 16px 0 4px; }
-</style>
+<link rel="stylesheet" href="/styles.css">
+<style>[hidden] { display: none !important; }</style>
 </head>
 <body>
-<h1>Anime Finder</h1>
-<input type="file" id="file" accept="image/*">
-<img id="preview" alt="" hidden>
-<p id="status">Pick an image. The first one after a break takes longer.</p>
-<div id="out"></div>
-<script>
-const $ = id => document.getElementById(id);
-const names = { character: "Character", copyright: "Series", artist: "Artist", general: "Tags" };
-
-// Shrink in the browser so uploads stay under Vercel's size limit.
-async function shrink(file) {
-  const bmp = await createImageBitmap(file);
-  const k = Math.min(1, 1024 / Math.max(bmp.width, bmp.height));
-  const c = document.createElement("canvas");
-  c.width = Math.max(1, Math.round(bmp.width * k));
-  c.height = Math.max(1, Math.round(bmp.height * k));
-  const x = c.getContext("2d");
-  x.fillStyle = "#fff";
-  x.fillRect(0, 0, c.width, c.height);
-  x.drawImage(bmp, 0, 0, c.width, c.height);
-  return new Promise(r => c.toBlob(r, "image/jpeg", 0.95));
-}
-
-$("file").onchange = async () => {
-  const file = $("file").files[0];
-  if (!file) return;
-  $("out").textContent = "";
-  $("preview").src = URL.createObjectURL(file);
-  $("preview").hidden = false;
-  $("status").textContent = "Working...";
-  $("file").disabled = true;
-  try {
-    const form = new FormData();
-    form.append("image", await shrink(file), "image.jpg");
-    const res = await fetch("/api/identify", { method: "POST", body: form });
-    const data = await res.json().catch(() => null);
-    if (!res.ok || !data) throw new Error((data && data.error) || "Server error " + res.status + ". Check the Vercel logs.");
-    for (const [key, title] of Object.entries(names)) {
-      const h = document.createElement("h2");
-      h.textContent = title;
-      const p = document.createElement("div");
-      const list = data[key];
-      const text = list.map(t => `${t.tag} (${Math.round(t.score * 100)}%)`).join(", ");
-      p.textContent = !list.length ? "not sure" : list[0].guess ? "unsure, best guesses: " + text : text;
-      $("out").append(h, p);
-    }
-    $("status").textContent = "Done.";
-  } catch (e) {
-    $("status").textContent = e.message;
-  }
-  $("file").disabled = false;
-  $("file").value = "";
-};
-</script>
+<div class="app">
+  <header class="topbar">
+    <div class="brand"><span class="wordmark">Anime Finder</span></div>
+    <button type="button" class="button" id="addButton">Add images</button>
+    <input type="file" id="file" accept="image/*" multiple hidden>
+  </header>
+  <div class="banner neutral" id="notice" role="status" hidden></div>
+  <main class="empty" id="empty">
+    <button type="button" class="dropzone" id="dropzone">
+      <span class="dropzone-title">Drop or paste images</span>
+      <span class="muted">JPEG, PNG, WebP, GIF</span>
+    </button>
+  </main>
+  <main class="workspace" id="workspace" hidden>
+    <nav class="queue" aria-label="Images">
+      <ul id="queue"></ul>
+      <button type="button" class="button secondary small clear" id="clear">Clear all</button>
+    </nav>
+    <figure class="viewer"><img id="view" alt=""></figure>
+    <div class="results" id="results" aria-live="polite"></div>
+  </main>
+  <div class="drop-overlay" id="overlay" aria-hidden="true" hidden>Drop to identify</div>
+</div>
+<script src="/app.js"></script>
 </body>
 </html>

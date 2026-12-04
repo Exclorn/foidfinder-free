@@ -1,6 +1,6 @@
 # Anime Finder (Vercel)
 
-Runs Haruka Tagger on a Vercel function's CPU using foidfinder's own compressed weights ([alpindale/haruka-compressed](https://huggingface.co/alpindale/haruka-compressed), Apache-2.0). `engine.py` is a NumPy rewrite of [foidfinder](https://github.com/AlpinDale/foidfinder)'s WebGPU engine (Apache-2.0). Not yet tested with the real weights.
+Runs Haruka Tagger on a Vercel function's CPU using foidfinder's own compressed weights ([alpindale/haruka-compressed](https://huggingface.co/alpindale/haruka-compressed), Apache-2.0). `engine.py` is a NumPy rewrite of [foidfinder](https://github.com/AlpinDale/foidfinder)'s WebGPU engine (Apache-2.0). The page styling comes from foidfinder; see LICENSE-foidfinder.
 
 ## Deploy from the browser
 1. The code is already in this repository.

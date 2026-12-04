@@ -9,8 +9,9 @@ from engine import Haruka
 
 app = Flask(__name__)
 app.config["MAX_CONTENT_LENGTH"] = 4 * 1024 * 1024
-# category: most tags shown
-SHOW = {"character": 10, "copyright": 5, "artist": 3, "general": 30}
+# Same selection rules as foidfinder.
+IDENTITY = {"character", "copyright", "artist"}
+LIMIT = {"year": 2}
 
 _lock = threading.Lock()
 _model = None
@@ -26,23 +27,23 @@ def load():
 
 
 def pick(probs, model):
-    """foidfinder's rule: tags over the category threshold, else up to 3 candidates."""
-    found = {c: [] for c in SHOW}
-    guesses = {c: [] for c in SHOW}
+    """Tags over the category threshold, plus up to 3 near misses for names."""
+    tags, candidates, rating = {}, {}, None
     for i in np.argsort(-probs, kind="stable"):
-        p = float(probs[i])
-        if p < 0.05:
-            break
         cat = model.categories[i]
-        if cat not in SHOW:
+        item = {"tag": model.tags[i], "score": round(float(probs[i]), 4)}
+        if cat == "rating":
+            rating = rating or item
             continue
-        item = {"tag": model.tags[i], "score": round(p, 3)}
+        accepted = tags.setdefault(cat, [])
         if probs[i] >= np.float32(model.thresholds[cat]):
-            if len(found[cat]) < SHOW[cat]:
-                found[cat].append(item)
-        elif cat != "general" and len(guesses[cat]) < 3:
-            guesses[cat].append(item)
-    return {c: found[c] or [dict(g, guess=True) for g in guesses[c]] for c in SHOW}
+            if len(accepted) < LIMIT.get(cat, len(probs)):
+                accepted.append(item)
+        elif cat in IDENTITY and probs[i] >= np.float32(0.05):
+            near = candidates.setdefault(cat, [])
+            if len(near) < 3:
+                near.append(item)
+    return {"tags": tags, "candidates": candidates, "rating": rating}
 
 
 @app.post("/api/identify")
