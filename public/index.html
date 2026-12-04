@@ -53,7 +53,9 @@ $("file").onchange = async () => {
       const h = document.createElement("h2");
       h.textContent = title;
       const p = document.createElement("div");
-      p.textContent = data[key].map(t => `${t.tag} (${Math.round(t.score * 100)}%)`).join(", ") || "not sure";
+      const list = data[key];
+      const text = list.map(t => `${t.tag} (${Math.round(t.score * 100)}%)`).join(", ");
+      p.textContent = !list.length ? "not sure" : list[0].guess ? "unsure, best guesses: " + text : text;
       $("out").append(h, p);
     }
     $("status").textContent = "Done.";
